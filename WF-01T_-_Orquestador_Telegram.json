@@ -1,0 +1,1359 @@
+{
+  "id": "DmRgShTWBZktyTgs",
+  "name": "WF-01T - Orquestador Telegram",
+  "active": true,
+  "activeVersionId": "1d4ea4db-05bf-42a5-bbb7-57db0e89ead4",
+  "createdAt": "2026-12-15T19:50:03.381Z",
+  "updatedAt": "2026-12-21T00:43:03.409Z",
+  "isArchived": false,
+  "versionId": "1d4ea4db-05bf-42a5-bbb7-57db0e89ead4",
+  "triggerCount": 1,
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "0dac1680-515b-4270-b8a8-81c3b0079572",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1536,
+        256
+      ],
+      "webhookId": "64a9211a-649e-45e9-ab47-c242f6b43b2e",
+      "credentials": {
+        "telegramApi": {
+          "id": "5mC8FEmrad4Y51a1",
+          "name": "Root Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const msgObj = $json.message || {};\nconst raw = String(msgObj.text || '').trim();\nconst chatId = msgObj.chat?.id ?? msgObj.from?.id ?? null;\nconst lower = raw.toLowerCase();\nconst cmd = lower.split(/\\s+/)[0].replace(/@\\w+$/, '');\n\nif (!raw) {\n  const noText = 'Por ahora solo proceso mensajes de texto. Escribí /ayuda para ver los comandos disponibles.';\n  return [{\n    json: {\n      student_id: 'cristian',\n      intent: 'ayuda',\n      message: '',\n      request: '',\n      report: {},\n      raw_message: raw,\n      chat_id: chatId,\n      output: noText\n    }\n  }];\n}\n\nif (cmd === '/start' || cmd === '/ayuda' || cmd === '/help') {\n  const helpText = 'Hola Cristian. Soy Root v5.2.\\n\\nPodés escribirme directamente lo que quieras estudiar o preguntar (texto libre).\\n\\nComandos para momentos específicos:\\n/estado — ver tu fase, XP y reto actual\\n/reto — pedir el próximo ejercicio práctico\\n/evaluar — enviar tu Mini-Reporte para corrección\\n/ayuda — mostrar esta ayuda\\n\\nRegla vigente: en PRE-01/FASE-01 no genero código por vos; te guío para que lo escribas vos.';\n  return [{\n    json: {\n      student_id: 'cristian',\n      intent: 'ayuda',\n      message: '',\n      request: '',\n      report: {},\n      raw_message: raw,\n      chat_id: chatId,\n      output: helpText\n    }\n  }];\n}\n\nlet intent = 'clase';\nlet cleanMessage = raw;\nlet request = raw;\nlet report = {};\n\nif (cmd === '/estado') {\n  intent = 'estado';\n} else if (cmd === '/clase') {\n  intent = 'clase';\n  cleanMessage = raw.replace(/^\\/clase(@\\w+)?\\s*/i, '').trim() || 'Continuemos con la clase.';\n} else if (cmd === '/reto') {\n  intent = 'reto';\n  request = raw.replace(/^\\/reto(@\\w+)?\\s*/i, '').trim() || 'Proponeme el próximo ejercicio según mi fase y mis lagunas.';\n} else if (cmd === '/evaluar') {\n  intent = 'evaluar';\n  const rest = raw.replace(/^\\/evaluar(@\\w+)?\\s*/i, '').trim();\n\n  if (rest.startsWith('{')) {\n    try { report = JSON.parse(rest); } catch (e) { report = {}; }\n  } else if (rest) {\n    const labels = {\n      objetivo: 'objective',\n      objective: 'objective',\n      herramientas: 'tools',\n      tools: 'tools',\n      pasos: 'steps',\n      steps: 'steps',\n      evidencia: 'evidence',\n      evidence: 'evidence',\n      'explicación técnica': 'technical_explanation',\n      explicacion: 'technical_explanation',\n      'explicacion tecnica': 'technical_explanation',\n      technical_explanation: 'technical_explanation',\n      autonomía: 'autonomy',\n      autonomia: 'autonomy',\n      autonomy: 'autonomy',\n      pkb: 'pkb_extract',\n      'extracto pkb': 'pkb_extract'\n    };\n    const lines = rest.split(/\\r?\\n/);\n    let currentKey = null;\n    for (const line of lines) {\n      const m = line.match(/^\\s*([^:]+):\\s*(.*)$/);\n      if (m) {\n        const keyLabel = m[1].trim().toLowerCase();\n        const mapped = labels[keyLabel];\n        if (mapped) {\n          currentKey = mapped;\n          report[currentKey] = m[2].trim();\n        } else {\n          currentKey = null;\n        }\n      } else if (currentKey && line.trim()) {\n        report[currentKey] = (report[currentKey] ? report[currentKey] + '\\n' : '') + line.trim();\n      }\n    }\n    if (typeof report.steps === 'string') {\n      report.steps = report.steps.split(/\\r?\\n|;/).map(s => s.trim()).filter(Boolean);\n    }\n  }\n} else {\n  intent = 'clase';\n  cleanMessage = raw;\n}\n\nreturn [{\n  json: {\n    student_id: 'cristian',\n    intent,\n    message: cleanMessage,\n    request,\n    report,\n    raw_message: raw,\n    chat_id: chatId\n  }\n}];"
+      },
+      "id": "4c349964-d1a4-4ffe-a0c0-20db03f20235",
+      "name": "Parsear Comando Telegram",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1296,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT current_phase, current_challenge\nFROM student_state\nWHERE student_id = '{{ $json.student_id }}';",
+        "options": {}
+      },
+      "id": "4fb96e93-0815-4600-9203-1a20b1e0b81a",
+      "name": "Postgres - Estado Actual",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        -1056,
+        256
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "CIXVDotGu7Ti4dv3",
+          "name": "Root Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const pre = $('Parsear Comando Telegram').first().json;\nconst st = $input.first().json || {};\nreturn [{\n  json: {\n    ...pre,\n    phase: st.current_phase || 'PRE-01',\n    challenge_id: st.current_challenge || 'DIA-01-BAND-NAME-GENERATOR'\n  }\n}];"
+      },
+      "id": "553a8f76-03ee-4944-a2ef-21434752dcc4",
+      "name": "Completar Fase y Reto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -816,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "estado",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "estado"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "clase",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "clase"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "reto",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reto"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "evaluar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "evaluar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "ayuda",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ayuda"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b2704619-8d89-45ab-ad8d-7ca777b37bd4",
+      "name": "Router por Intención",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -576,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "nlG27YVfAnCcCjjL",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/nlG27YVfAnCcCjjL",
+          "cachedResultName": "WF-04 - Reto (/reto)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "student_id",
+              "displayName": "student_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "request",
+              "displayName": "request",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "values": [
+            {
+              "name": "student_id"
+            }
+          ]
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "8edf269b-46fe-4b9d-8567-58582696b68b",
+      "name": "Llamar WF-02 Estado",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        -256,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "UXf3ANHRfJtijp1y",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/UXf3ANHRfJtijp1y",
+          "cachedResultName": "WF-03 - Clase (/clase)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "student_id",
+              "displayName": "student_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "values": [
+            {
+              "name": "student_id"
+            },
+            {
+              "name": "message"
+            }
+          ]
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "18f417b2-aa27-4591-951d-5e11dc5f7cb9",
+      "name": "Llamar WF-03 Clase",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        -256,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "nlG27YVfAnCcCjjL",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "student_id",
+              "displayName": "student_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "request",
+              "displayName": "request",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "values": [
+            {
+              "name": "student_id"
+            },
+            {
+              "name": "request"
+            }
+          ]
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "fe3a10de-bfaf-4771-918d-5a5f2175af83",
+      "name": "Llamar WF-04 Reto",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        -256,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "BCuOUi72yfctKMMk",
+          "cachedResultName": "WF-05 - Evaluar (/evaluar)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "student_id",
+              "displayName": "student_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "challenge_id",
+              "displayName": "challenge_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "phase",
+              "displayName": "phase",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "report",
+              "displayName": "report",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true,
+          "values": [
+            {
+              "name": "student_id"
+            },
+            {
+              "name": "challenge_id"
+            },
+            {
+              "name": "phase"
+            },
+            {
+              "name": "report"
+            }
+          ]
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "2bbfb5a2-8da4-4fe3-b4ec-b091a68102f4",
+      "name": "Llamar WF-05 Evaluar",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        -256,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst pre = $('Parsear Comando Telegram').first().json;\nlet text = item.output || item.response || item.text || JSON.stringify(item);\nif (typeof text !== 'string') text = JSON.stringify(text, null, 2);\nif (text.length > 4000) text = text.slice(0, 3990) + '\\n...';\nreturn [{\n  json: {\n    output: text,\n    chat_id: pre.chat_id\n  }\n}];"
+      },
+      "id": "e911ba7a-aaa5-49f3-9025-ff752fda4e6d",
+      "name": "Empaquetar Respuesta Telegram",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        64,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "49e4668a-f0f9-42c3-9449-48ac8b00d4f7",
+      "name": "Enviar Mensaje Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        256
+      ],
+      "webhookId": "5b6888b2-edc5-448d-9ce7-98c39c47f078",
+      "credentials": {
+        "telegramApi": {
+          "id": "5mC8FEmrad4Y51a1",
+          "name": "Root Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nreturn items.map(item => {\n  let text = item.json.output || '';\n  \n  text = text.replace(/[*_`\\[\\]()~>#+\\-=|{}.!]/g, '');\n  \n  \n  return {\n    json: {\n      ...item.json,\n      output: text\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        256
+      ],
+      "id": "a2e9f918-4aa5-47d5-b15b-18ec804e58f6",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Parsear Comando Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsear Comando Telegram": {
+      "main": [
+        [
+          {
+            "node": "Postgres - Estado Actual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres - Estado Actual": {
+      "main": [
+        [
+          {
+            "node": "Completar Fase y Reto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Completar Fase y Reto": {
+      "main": [
+        [
+          {
+            "node": "Router por Intención",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Router por Intención": {
+      "main": [
+        [
+          {
+            "node": "Llamar WF-02 Estado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Llamar WF-03 Clase",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Llamar WF-04 Reto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Llamar WF-05 Evaluar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Empaquetar Respuesta Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Llamar WF-02 Estado": {
+      "main": [
+        [
+          {
+            "node": "Empaquetar Respuesta Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Llamar WF-03 Clase": {
+      "main": [
+        [
+          {
+            "node": "Empaquetar Respuesta Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Llamar WF-04 Reto": {
+      "main": [
+        [
+          {
+            "node": "Empaquetar Respuesta Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Llamar WF-05 Evaluar": {
+      "main": [
+        [
+          {
+            "node": "Empaquetar Respuesta Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Empaquetar Respuesta Telegram": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Enviar Mensaje Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "DmRgShTWBZktyTgs",
+      "projectId": "NzPE8GNwwQrKaR9z",
+      "createdAt": "2026-12-15T19:50:03.381Z",
+      "updatedAt": "2026-12-15T19:50:03.381Z"
+    }
+  ],
+  "activeVersion": {
+    "versionId": "1d4ea4db-05bf-42a5-bbb7-57db0e89ead4",
+    "workflowId": "DmRgShTWBZktyTgs",
+    "nodes": [
+      {
+        "parameters": {
+          "updates": [
+            "message"
+          ],
+          "additionalFields": {}
+        },
+        "id": "0dac1680-515b-4270-b8a8-81c3b0079572",
+        "name": "Telegram Trigger",
+        "type": "n8n-nodes-base.telegramTrigger",
+        "typeVersion": 1.1,
+        "position": [
+          -1536,
+          256
+        ],
+        "webhookId": "64a9211a-649e-45e9-ab47-c242f6b43b2e",
+        "credentials": {
+          "telegramApi": {
+            "id": "5mC8FEmrad4Y51a1",
+            "name": "Root Telegram Bot"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "jsCode": "const msgObj = $json.message || {};\nconst raw = String(msgObj.text || '').trim();\nconst chatId = msgObj.chat?.id ?? msgObj.from?.id ?? null;\nconst lower = raw.toLowerCase();\nconst cmd = lower.split(/\\s+/)[0].replace(/@\\w+$/, '');\n\nif (!raw) {\n  const noText = 'Por ahora solo proceso mensajes de texto. Escribí /ayuda para ver los comandos disponibles.';\n  return [{\n    json: {\n      student_id: 'cristian',\n      intent: 'ayuda',\n      message: '',\n      request: '',\n      report: {},\n      raw_message: raw,\n      chat_id: chatId,\n      output: noText\n    }\n  }];\n}\n\nif (cmd === '/start' || cmd === '/ayuda' || cmd === '/help') {\n  const helpText = 'Hola Cristian. Soy Root v5.2.\\n\\nPodés escribirme directamente lo que quieras estudiar o preguntar (texto libre).\\n\\nComandos para momentos específicos:\\n/estado — ver tu fase, XP y reto actual\\n/reto — pedir el próximo ejercicio práctico\\n/evaluar — enviar tu Mini-Reporte para corrección\\n/ayuda — mostrar esta ayuda\\n\\nRegla vigente: en PRE-01/FASE-01 no genero código por vos; te guío para que lo escribas vos.';\n  return [{\n    json: {\n      student_id: 'cristian',\n      intent: 'ayuda',\n      message: '',\n      request: '',\n      report: {},\n      raw_message: raw,\n      chat_id: chatId,\n      output: helpText\n    }\n  }];\n}\n\nlet intent = 'clase';\nlet cleanMessage = raw;\nlet request = raw;\nlet report = {};\n\nif (cmd === '/estado') {\n  intent = 'estado';\n} else if (cmd === '/clase') {\n  intent = 'clase';\n  cleanMessage = raw.replace(/^\\/clase(@\\w+)?\\s*/i, '').trim() || 'Continuemos con la clase.';\n} else if (cmd === '/reto') {\n  intent = 'reto';\n  request = raw.replace(/^\\/reto(@\\w+)?\\s*/i, '').trim() || 'Proponeme el próximo ejercicio según mi fase y mis lagunas.';\n} else if (cmd === '/evaluar') {\n  intent = 'evaluar';\n  const rest = raw.replace(/^\\/evaluar(@\\w+)?\\s*/i, '').trim();\n\n  if (rest.startsWith('{')) {\n    try { report = JSON.parse(rest); } catch (e) { report = {}; }\n  } else if (rest) {\n    const labels = {\n      objetivo: 'objective',\n      objective: 'objective',\n      herramientas: 'tools',\n      tools: 'tools',\n      pasos: 'steps',\n      steps: 'steps',\n      evidencia: 'evidence',\n      evidence: 'evidence',\n      'explicación técnica': 'technical_explanation',\n      explicacion: 'technical_explanation',\n      'explicacion tecnica': 'technical_explanation',\n      technical_explanation: 'technical_explanation',\n      autonomía: 'autonomy',\n      autonomia: 'autonomy',\n      autonomy: 'autonomy',\n      pkb: 'pkb_extract',\n      'extracto pkb': 'pkb_extract'\n    };\n    const lines = rest.split(/\\r?\\n/);\n    let currentKey = null;\n    for (const line of lines) {\n      const m = line.match(/^\\s*([^:]+):\\s*(.*)$/);\n      if (m) {\n        const keyLabel = m[1].trim().toLowerCase();\n        const mapped = labels[keyLabel];\n        if (mapped) {\n          currentKey = mapped;\n          report[currentKey] = m[2].trim();\n        } else {\n          currentKey = null;\n        }\n      } else if (currentKey && line.trim()) {\n        report[currentKey] = (report[currentKey] ? report[currentKey] + '\\n' : '') + line.trim();\n      }\n    }\n    if (typeof report.steps === 'string') {\n      report.steps = report.steps.split(/\\r?\\n|;/).map(s => s.trim()).filter(Boolean);\n    }\n  }\n} else {\n  intent = 'clase';\n  cleanMessage = raw;\n}\n\nreturn [{\n  json: {\n    student_id: 'cristian',\n    intent,\n    message: cleanMessage,\n    request,\n    report,\n    raw_message: raw,\n    chat_id: chatId\n  }\n}];"
+        },
+        "id": "4c349964-d1a4-4ffe-a0c0-20db03f20235",
+        "name": "Parsear Comando Telegram",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          -1296,
+          256
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "SELECT current_phase, current_challenge\nFROM student_state\nWHERE student_id = '{{ $json.student_id }}';",
+          "options": {}
+        },
+        "id": "4fb96e93-0815-4600-9203-1a20b1e0b81a",
+        "name": "Postgres - Estado Actual",
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.4,
+        "position": [
+          -1056,
+          256
+        ],
+        "credentials": {
+          "postgres": {
+            "id": "CIXVDotGu7Ti4dv3",
+            "name": "Root Postgres"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "jsCode": "const pre = $('Parsear Comando Telegram').first().json;\nconst st = $input.first().json || {};\nreturn [{\n  json: {\n    ...pre,\n    phase: st.current_phase || 'PRE-01',\n    challenge_id: st.current_challenge || 'DIA-01-BAND-NAME-GENERATOR'\n  }\n}];"
+        },
+        "id": "553a8f76-03ee-4944-a2ef-21434752dcc4",
+        "name": "Completar Fase y Reto",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          -816,
+          256
+        ]
+      },
+      {
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 1
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.intent }}",
+                      "rightValue": "estado",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "estado"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 1
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.intent }}",
+                      "rightValue": "clase",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "clase"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 1
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.intent }}",
+                      "rightValue": "reto",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "reto"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 1
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.intent }}",
+                      "rightValue": "evaluar",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "evaluar"
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 1
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.intent }}",
+                      "rightValue": "ayuda",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                },
+                "renameOutput": true,
+                "outputKey": "ayuda"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "b2704619-8d89-45ab-ad8d-7ca777b37bd4",
+        "name": "Router por Intención",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.2,
+        "position": [
+          -576,
+          256
+        ]
+      },
+      {
+        "parameters": {
+          "workflowId": {
+            "__rl": true,
+            "value": "nlG27YVfAnCcCjjL",
+            "mode": "list",
+            "cachedResultUrl": "/workflow/nlG27YVfAnCcCjjL",
+            "cachedResultName": "WF-04 - Reto (/reto)"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "value": {},
+            "matchingColumns": [],
+            "schema": [
+              {
+                "id": "student_id",
+                "displayName": "student_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "canBeUsedToMatch": true,
+                "type": "string"
+              },
+              {
+                "id": "request",
+                "displayName": "request",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "canBeUsedToMatch": true,
+                "type": "string"
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": true,
+            "values": [
+              {
+                "name": "student_id"
+              }
+            ]
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        },
+        "id": "8edf269b-46fe-4b9d-8567-58582696b68b",
+        "name": "Llamar WF-02 Estado",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.2,
+        "position": [
+          -256,
+          32
+        ]
+      },
+      {
+        "parameters": {
+          "workflowId": {
+            "__rl": true,
+            "value": "UXf3ANHRfJtijp1y",
+            "mode": "list",
+            "cachedResultUrl": "/workflow/UXf3ANHRfJtijp1y",
+            "cachedResultName": "WF-03 - Clase (/clase)"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "value": {},
+            "matchingColumns": [],
+            "schema": [
+              {
+                "id": "student_id",
+                "displayName": "student_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "canBeUsedToMatch": true,
+                "type": "string"
+              },
+              {
+                "id": "message",
+                "displayName": "message",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "canBeUsedToMatch": true,
+                "type": "string"
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": true,
+            "values": [
+              {
+                "name": "student_id"
+              },
+              {
+                "name": "message"
+              }
+            ]
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        },
+        "id": "18f417b2-aa27-4591-951d-5e11dc5f7cb9",
+        "name": "Llamar WF-03 Clase",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.2,
+        "position": [
+          -256,
+          176
+        ]
+      },
+      {
+        "parameters": {
+          "workflowId": {
+            "__rl": true,
+            "value": "nlG27YVfAnCcCjjL",
+            "mode": "id"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "value": {},
+            "matchingColumns": [],
+            "schema": [
+              {
+                "id": "student_id",
+                "displayName": "student_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "canBeUsedToMatch": true,
+                "type": "string",
+                "removed": false
+              },
+              {
+                "id": "request",
+                "displayName": "request",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "canBeUsedToMatch": true,
+                "type": "string",
+                "removed": false
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": true,
+            "values": [
+              {
+                "name": "student_id"
+              },
+              {
+                "name": "request"
+              }
+            ]
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        },
+        "id": "fe3a10de-bfaf-4771-918d-5a5f2175af83",
+        "name": "Llamar WF-04 Reto",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.2,
+        "position": [
+          -256,
+          320
+        ]
+      },
+      {
+        "parameters": {
+          "workflowId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "BCuOUi72yfctKMMk",
+            "cachedResultName": "WF-05 - Evaluar (/evaluar)"
+          },
+          "workflowInputs": {
+            "mappingMode": "defineBelow",
+            "value": {},
+            "matchingColumns": [],
+            "schema": [
+              {
+                "id": "student_id",
+                "displayName": "student_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "canBeUsedToMatch": true,
+                "type": "string",
+                "removed": false
+              },
+              {
+                "id": "challenge_id",
+                "displayName": "challenge_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "canBeUsedToMatch": true,
+                "type": "string",
+                "removed": false
+              },
+              {
+                "id": "phase",
+                "displayName": "phase",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "canBeUsedToMatch": true,
+                "type": "string",
+                "removed": false
+              },
+              {
+                "id": "report",
+                "displayName": "report",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "canBeUsedToMatch": true,
+                "type": "object",
+                "removed": false
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": true,
+            "values": [
+              {
+                "name": "student_id"
+              },
+              {
+                "name": "challenge_id"
+              },
+              {
+                "name": "phase"
+              },
+              {
+                "name": "report"
+              }
+            ]
+          },
+          "options": {
+            "waitForSubWorkflow": true
+          }
+        },
+        "id": "2bbfb5a2-8da4-4fe3-b4ec-b091a68102f4",
+        "name": "Llamar WF-05 Evaluar",
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1.2,
+        "position": [
+          -256,
+          464
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const item = $input.first().json;\nconst pre = $('Parsear Comando Telegram').first().json;\nlet text = item.output || item.response || item.text || JSON.stringify(item);\nif (typeof text !== 'string') text = JSON.stringify(text, null, 2);\nif (text.length > 4000) text = text.slice(0, 3990) + '\\n...';\nreturn [{\n  json: {\n    output: text,\n    chat_id: pre.chat_id\n  }\n}];"
+        },
+        "id": "e911ba7a-aaa5-49f3-9025-ff752fda4e6d",
+        "name": "Empaquetar Respuesta Telegram",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          64,
+          256
+        ]
+      },
+      {
+        "parameters": {
+          "chatId": "={{ $json.chat_id }}",
+          "text": "={{ $json.output }}",
+          "additionalFields": {
+            "appendAttribution": false
+          }
+        },
+        "id": "49e4668a-f0f9-42c3-9449-48ac8b00d4f7",
+        "name": "Enviar Mensaje Telegram",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          560,
+          256
+        ],
+        "webhookId": "5b6888b2-edc5-448d-9ce7-98c39c47f078",
+        "credentials": {
+          "telegramApi": {
+            "id": "5mC8FEmrad4Y51a1",
+            "name": "Root Telegram Bot"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "jsCode": "const items = $input.all();\nreturn items.map(item => {\n  let text = item.json.output || '';\n  \n  text = text.replace(/[*_`\\[\\]()~>#+\\-=|{}.!]/g, '');\n  \n  \n  return {\n    json: {\n      ...item.json,\n      output: text\n    }\n  };\n});"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          288,
+          256
+        ],
+        "id": "a2e9f918-4aa5-47d5-b15b-18ec804e58f6",
+        "name": "Code in JavaScript"
+      }
+    ],
+    "connections": {
+      "Telegram Trigger": {
+        "main": [
+          [
+            {
+              "node": "Parsear Comando Telegram",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Parsear Comando Telegram": {
+        "main": [
+          [
+            {
+              "node": "Postgres - Estado Actual",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Postgres - Estado Actual": {
+        "main": [
+          [
+            {
+              "node": "Completar Fase y Reto",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Completar Fase y Reto": {
+        "main": [
+          [
+            {
+              "node": "Router por Intención",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Router por Intención": {
+        "main": [
+          [
+            {
+              "node": "Llamar WF-02 Estado",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Llamar WF-03 Clase",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Llamar WF-04 Reto",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Llamar WF-05 Evaluar",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Empaquetar Respuesta Telegram",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Llamar WF-02 Estado": {
+        "main": [
+          [
+            {
+              "node": "Empaquetar Respuesta Telegram",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Llamar WF-03 Clase": {
+        "main": [
+          [
+            {
+              "node": "Empaquetar Respuesta Telegram",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Llamar WF-04 Reto": {
+        "main": [
+          [
+            {
+              "node": "Empaquetar Respuesta Telegram",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Llamar WF-05 Evaluar": {
+        "main": [
+          [
+            {
+              "node": "Empaquetar Respuesta Telegram",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Empaquetar Respuesta Telegram": {
+        "main": [
+          [
+            {
+              "node": "Code in JavaScript",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Code in JavaScript": {
+        "main": [
+          [
+            {
+              "node": "Enviar Mensaje Telegram",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "Cristian cristian.argel0011@gmail.com",
+    "name": "Version 1d4ea4db",
+    "description": "",
+    "autosaved": true,
+    "createdAt": "2026-12-21T00:43:03.411Z",
+    "updatedAt": "2026-12-21T00:44:29.983Z"
+  }
+}
