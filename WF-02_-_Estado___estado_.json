@@ -1,0 +1,201 @@
+{
+  "id": "7XctLIUyYUCp49hK",
+  "name": "WF-02 - Estado (/estado)",
+  "active": true,
+  "activeVersionId": "6cf0e97b-d148-4afe-a23f-871f8fa245ec",
+  "createdAt": "2026-12-15T04:52:21.640Z",
+  "updatedAt": "2026-12-21T02:41:49.247Z",
+  "isArchived": false,
+  "versionId": "6cf0e97b-d148-4afe-a23f-871f8fa245ec",
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  s.*,\n  COALESCE((\n    SELECT json_agg(g)\n    FROM learning_gaps g\n    WHERE g.student_id = s.student_id AND g.resolved_at IS NULL\n  ), '[]'::json) AS gaps,\n  COALESCE((\n    SELECT json_agg(t)\n    FROM (\n      SELECT * FROM xp_transactions t\n      WHERE t.student_id = s.student_id\n      ORDER BY date DESC\n      LIMIT 5\n    ) t\n  ), '[]'::json) AS recent_transactions\nFROM student_state s\nWHERE s.student_id = '{{ $json.student_id || \"cristian\" }}';",
+        "options": {}
+      },
+      "id": "4c0cdcea-426d-4e8b-a549-a057113712cd",
+      "name": "Postgres - Leer Estado",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.4,
+      "position": [
+        336,
+        48
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "CIXVDotGu7Ti4dv3",
+          "name": "Root Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const row = $input.first().json;\nconst spec = row.current_challenge_spec || {};\n\nconst retoId = spec.id ?? row.current_challenge ?? 'Sin reto activo';\nconst retoTitulo = spec.title ?? '';\nconst objetivo = spec.objective ?? 'Completar y documentar el reto actual (o enviar /reto para asignar uno nuevo).';\nconst criterios = Array.isArray(spec.acceptance_criteria) && spec.acceptance_criteria.length\n  ? spec.acceptance_criteria.map(c => `- ${c}`).join('\\n')\n  : '- MiniReporte completo y reproducible';\n\nreturn [{\n  json: {\n    text: `🎯 Reto activo: ${retoId} ${retoTitulo}`.trim() +\n          `\\nObjetivo: ${objetivo}\\n\\n` +\n          `Criterios de aceptación:\\n${criterios}\\n\\n` +\n          `Pregunta para arrancar: ¿Cómo lo encararías paso a paso?`\n  }\n}];"
+      },
+      "id": "f311461a-3e09-4ede-8f4a-c667ee770eb4",
+      "name": "Normalizar Estado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "student_id"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        144,
+        48
+      ],
+      "id": "81f7c437-49c0-4ebf-b836-28e46b0db8c8",
+      "name": "When Executed by Another Workflow"
+    }
+  ],
+  "connections": {
+    "Postgres - Leer Estado": {
+      "main": [
+        [
+          {
+            "node": "Normalizar Estado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Postgres - Leer Estado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "staticData": null,
+  "pinData": {},
+  "meta": null,
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "7XctLIUyYUCp49hK",
+      "projectId": "NzPE8GNwwQrKaR9z",
+      "createdAt": "2026-12-15T04:52:21.640Z",
+      "updatedAt": "2026-12-15T04:52:21.640Z"
+    }
+  ],
+  "activeVersion": {
+    "versionId": "6cf0e97b-d148-4afe-a23f-871f8fa245ec",
+    "workflowId": "7XctLIUyYUCp49hK",
+    "nodes": [
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "SELECT\n  s.*,\n  COALESCE((\n    SELECT json_agg(g)\n    FROM learning_gaps g\n    WHERE g.student_id = s.student_id AND g.resolved_at IS NULL\n  ), '[]'::json) AS gaps,\n  COALESCE((\n    SELECT json_agg(t)\n    FROM (\n      SELECT * FROM xp_transactions t\n      WHERE t.student_id = s.student_id\n      ORDER BY date DESC\n      LIMIT 5\n    ) t\n  ), '[]'::json) AS recent_transactions\nFROM student_state s\nWHERE s.student_id = '{{ $json.student_id || \"cristian\" }}';",
+          "options": {}
+        },
+        "id": "4c0cdcea-426d-4e8b-a549-a057113712cd",
+        "name": "Postgres - Leer Estado",
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.4,
+        "position": [
+          336,
+          48
+        ],
+        "credentials": {
+          "postgres": {
+            "id": "CIXVDotGu7Ti4dv3",
+            "name": "Root Postgres"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "jsCode": "const row = $input.first().json;\nconst spec = row.current_challenge_spec || {};\n\nconst retoId = spec.id ?? row.current_challenge ?? 'Sin reto activo';\nconst retoTitulo = spec.title ?? '';\nconst objetivo = spec.objective ?? 'Completar y documentar el reto actual (o enviar /reto para asignar uno nuevo).';\nconst criterios = Array.isArray(spec.acceptance_criteria) && spec.acceptance_criteria.length\n  ? spec.acceptance_criteria.map(c => `- ${c}`).join('\\n')\n  : '- MiniReporte completo y reproducible';\n\nreturn [{\n  json: {\n    text: `🎯 Reto activo: ${retoId} ${retoTitulo}`.trim() +\n          `\\nObjetivo: ${objetivo}\\n\\n` +\n          `Criterios de aceptación:\\n${criterios}\\n\\n` +\n          `Pregunta para arrancar: ¿Cómo lo encararías paso a paso?`\n  }\n}];"
+        },
+        "id": "f311461a-3e09-4ede-8f4a-c667ee770eb4",
+        "name": "Normalizar Estado",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          560,
+          48
+        ]
+      },
+      {
+        "parameters": {
+          "workflowInputs": {
+            "values": [
+              {
+                "name": "student_id"
+              }
+            ]
+          }
+        },
+        "type": "n8n-nodes-base.executeWorkflowTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          144,
+          48
+        ],
+        "id": "81f7c437-49c0-4ebf-b836-28e46b0db8c8",
+        "name": "When Executed by Another Workflow"
+      }
+    ],
+    "connections": {
+      "Postgres - Leer Estado": {
+        "main": [
+          [
+            {
+              "node": "Normalizar Estado",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "When Executed by Another Workflow": {
+        "main": [
+          [
+            {
+              "node": "Postgres - Leer Estado",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "Cristian cristian.argel0011@gmail.com",
+    "name": "Version 6cf0e97b",
+    "description": "",
+    "autosaved": true,
+    "createdAt": "2026-12-21T02:41:49.251Z",
+    "updatedAt": "2026-12-21T02:41:59.944Z"
+  }
+}
